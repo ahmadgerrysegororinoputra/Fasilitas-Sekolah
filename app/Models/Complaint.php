@@ -67,6 +67,25 @@ class Complaint extends Model
         return $this->hasOne(ComplaintFeedback::class, 'complaint_id');
     }
 
+    public function scopeVisibleTo($query, User $user)
+    {
+        if ($user->role === 'siswa') {
+            return $query->where('user_id', $user->id);
+        }
+
+        if (in_array($user->role, ['guru', 'teknisi'], true)) {
+            return $query->where(function ($q) use ($user) {
+                $q->where('assigned_to', $user->id)
+                    ->orWhere(function ($q2) use ($user) {
+                        $q2->whereNull('assigned_to')
+                            ->where('recipient_role', $user->role);
+                    });
+            });
+        }
+
+        return $query;
+    }
+
     /**
      * Hydrate a Complaint instance (with user & assignedUser relations) from a raw SQL row.
      */

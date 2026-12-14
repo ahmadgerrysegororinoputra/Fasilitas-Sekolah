@@ -608,6 +608,65 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.dataTables.min.css">
+    <style>
+        /* DataTables Warm Theme Overrides */
+        .dt-container {
+            padding: 12px 16px;
+            font-size: 13.5px;
+            color: #2D1E17;
+        }
+        .card > .table-responsive > .dt-container {
+            padding: 4px 0 0;
+        }
+        .dt-container .dt-length,
+        .dt-container .dt-search {
+            margin-bottom: 10px;
+            color: #5E483B;
+            font-size: 13px;
+        }
+        .dt-container .dt-input {
+            background-color: #FFFFFF;
+            border: 1px solid #DECBB4;
+            border-radius: 8px;
+            padding: 5px 10px;
+            color: #2D1E17;
+            font-size: 13px;
+        }
+        .dt-container .dt-input:focus {
+            outline: none;
+            border-color: #C2593F;
+        }
+        .dt-container .dt-info {
+            color: #8A6F5E;
+            font-size: 12.5px;
+        }
+        .dt-container .dt-paging .dt-paging-button {
+            border-radius: 6px !important;
+            border: 1px solid transparent !important;
+            color: #5E483B !important;
+            padding: 4px 10px !important;
+            font-size: 13px !important;
+        }
+        .dt-container .dt-paging .dt-paging-button.current,
+        .dt-container .dt-paging .dt-paging-button.current:hover {
+            background: #C2593F !important;
+            color: #FFFFFF !important;
+            border-color: #C2593F !important;
+        }
+        .dt-container .dt-paging .dt-paging-button:hover:not(.disabled):not(.current) {
+            background: #F6E3DC !important;
+            color: #2D1E17 !important;
+            border-color: #E5B8AA !important;
+        }
+        table.dataTable thead th,
+        table.dataTable thead td {
+            border-bottom: 1px solid #E5D4C0 !important;
+        }
+        table.dataTable tbody td {
+            border-bottom: 1px solid #F2E7D8 !important;
+        }
+    </style>
 </head>
 <body>
 
@@ -641,6 +700,7 @@
                 @endif
                 @if(auth()->user()->role === 'admin')
                     <a href="{{ route('admin.users.index') }}" class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">Kelola Pengguna</a>
+                    <a href="{{ route('admin.categories.index') }}" class="nav-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}">Kelola Kategori</a>
                 @endif
             </nav>
 
@@ -730,6 +790,43 @@
         });
     })();
 </script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+<script>
+    (function () {
+        if (typeof window.jQuery === 'undefined' || typeof window.jQuery.fn.DataTable === 'undefined') {
+            return;
+        }
 
+        window.jQuery(function ($) {
+            $('.js-datatable').each(function () {
+                if ($.fn.DataTable.isDataTable(this)) return;
+
+                var $table = $(this);
+                var pageLength = parseInt($table.attr('data-page-length') || '10', 10);
+
+                $table.DataTable({
+                    pageLength: pageLength,
+                    lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'Semua']],
+                    order: [],
+                    columnDefs: [
+                        { targets: 'no-sort', orderable: false, searchable: false }
+                    ],
+                    language: {
+                        search: 'Cari:',
+                        searchPlaceholder: 'Ketik kata kunci...',
+                        lengthMenu: 'Tampilkan _MENU_ data',
+                        info: 'Menampilkan _START_ - _END_ dari _TOTAL_ data',
+                        infoEmpty: 'Menampilkan 0 data',
+                        infoFiltered: '(disaring dari _MAX_ total data)',
+                        zeroRecords: 'Tidak ada data yang cocok',
+                        emptyTable: 'Belum ada data tersedia',
+                    }
+                });
+            });
+        });
+    })();
+</script>
+@stack('scripts')
 </body>
 </html>

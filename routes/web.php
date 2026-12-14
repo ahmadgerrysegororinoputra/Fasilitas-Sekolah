@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AdminCategoryController;
+use App\Http\Controllers\AdminLocationController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComplaintController;
@@ -35,8 +37,19 @@ Route::middleware('auth')->group(function () {
             return redirect()->route('admin.users.index');
         })->name('admin');
 
+        Route::get('/admin/users/export/excel', [AdminUserController::class, 'exportExcel'])->name('admin.users.export.excel');
         Route::get('/admin/users', [AdminUserController::class, 'index'])->name('admin.users.index');
         Route::post('/admin/users', [AdminUserController::class, 'store'])->name('admin.users.store');
         Route::patch('/admin/users/{user}/role', [AdminUserController::class, 'updateRole'])->name('admin.users.update-role');
+
+        Route::get('/admin/categories', [AdminCategoryController::class, 'index'])->name('admin.categories.index');
+        Route::post('/admin/categories', [AdminCategoryController::class, 'store'])->name('admin.categories.store');
+        Route::put('/admin/categories/{category}', [AdminCategoryController::class, 'update'])->name('admin.categories.update');
+        Route::delete('/admin/categories/{category}', [AdminCategoryController::class, 'destroy'])->name('admin.categories.destroy');
+
+        Route::get('/admin/locations', [AdminLocationController::class, 'index'])->name('admin.locations.index');
+        Route::post('/admin/locations', [AdminLocationController::class, 'store'])->name('admin.locations.store');
+        Route::put('/admin/locations/{location}', [AdminLocationController::class, 'update'])->name('admin.locations.update');
+        Route::delete('/admin/locations/{location}', [AdminLocationController::class, 'destroy'])->name('admin.locations.destroy');
     });
 });

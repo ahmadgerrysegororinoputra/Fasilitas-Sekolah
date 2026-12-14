@@ -10,7 +10,12 @@
             Pendaftaran umum otomatis menjadi <strong>Siswa</strong>. Ubah role ke <strong>Guru</strong>, <strong>Teknisi</strong>, atau <strong>Admin</strong> setelah dikonfirmasi.
         </p>
     </div>
-    <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm">&larr; Kembali ke Dashboard</a>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+        <a href="{{ route('admin.users.export.excel', request()->only(['q', 'role'])) }}" data-no-transition class="btn btn-secondary btn-sm" title="Unduh daftar pengguna format Excel (.xlsx)">
+            📊 Unduh Excel
+        </a>
+        <a href="{{ route('dashboard') }}" class="btn btn-secondary btn-sm">&larr; Kembali ke Dashboard</a>
+    </div>
 </div>
 
 @if($errors->any())
@@ -82,14 +87,14 @@
 
     @if($users->count())
         <div class="table-responsive">
-            <table class="table">
+            <table class="table js-datatable">
                 <thead>
                     <tr>
                         <th>Nama</th>
                         <th>Email</th>
                         <th>Role Saat Ini</th>
                         <th>Terdaftar</th>
-                        <th style="text-align: right;">Ubah Role</th>
+                        <th class="no-sort" style="text-align: right;">Ubah Role</th>
                     </tr>
                 </thead>
                 <tbody>

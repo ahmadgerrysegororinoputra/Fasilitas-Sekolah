@@ -48,29 +48,13 @@ class User extends Authenticatable
 
     public function pendingNotificationsCount(): int
     {
-        if (in_array($this->role, ['guru', 'teknisi'], true)) {
-            $row = DB::selectOne(
-                "SELECT COUNT(*) AS total FROM complaints WHERE (assigned_to = ? OR (assigned_to IS NULL AND recipient_role = ?)) AND status IN ('menunggu', 'diproses')",
-                [$this->id, $this->role]
-            );
-
-            return (int) ($row->total ?? 0);
-        }
-
         if ($this->role === 'admin') {
-            $row = DB::selectOne(
-                "SELECT COUNT(*) AS total FROM complaints WHERE status = 'menunggu'"
-            );
-
-            return (int) ($row->total ?? 0);
+            return Complaint::where('status', 'menunggu')->count();
         }
 
-        $row = DB::selectOne(
-            "SELECT COUNT(*) AS total FROM complaints WHERE user_id = ? AND status IN ('menunggu', 'diproses')",
-            [$this->id]
-        );
-
-        return (int) ($row->total ?? 0);
+        return Complaint::visibleTo($this)
+            ->whereIn('status', ['menunggu', 'diproses'])
+            ->count();
     }
 
     public function getNotificationNotice(): ?string

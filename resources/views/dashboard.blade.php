@@ -55,6 +55,48 @@
     </div>
 </div>
 
+@if(auth()->user()->role === 'admin')
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+                <h2 class="card-title" style="font-size: 16px;">Persentase Laporan Selesai</h2>
+                <p style="font-size: 12.5px; color: #8A6F5E; margin: 2px 0 0;">
+                    {{ $chartStats['selesai'] }} dari {{ $chartStats['total'] }} laporan telah beres dikerjakan
+                </p>
+            </div>
+            <span style="font-size: 18px; font-weight: 700; color: #15803d; background: #dcfce7; padding: 4px 10px; border-radius: 9999px;">
+                {{ $chartStats['completionRate'] }}%
+            </span>
+        </div>
+
+        @if($chartStats['total'] > 0)
+            <div style="position: relative; height: 240px; display: flex; align-items: center; justify-content: center;">
+                <canvas id="complaintStatusChart"></canvas>
+            </div>
+        @else
+            <div style="height: 240px; display: flex; align-items: center; justify-content: center; color: #8A6F5E; font-size: 13.5px;">
+                Belum ada data laporan untuk ditampilkan.
+            </div>
+        @endif
+    </div>
+
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-header" style="margin-bottom: 12px;">
+            <div>
+                <h2 class="card-title" style="font-size: 16px;">Tren Laporan (6 Bulan Terakhir)</h2>
+                <p style="font-size: 12.5px; color: #8A6F5E; margin: 2px 0 0;">
+                    Perbandingan laporan masuk dan yang selesai dikerjakan
+                </p>
+            </div>
+        </div>
+        <div style="position: relative; height: 240px;">
+            <canvas id="complaintMonthlyChart"></canvas>
+        </div>
+    </div>
+</div>
+@endif
+
 <div class="card">
     <div class="card-header">
         <h2 class="card-title" style="font-size: 16px;">Pengaduan Terkini</h2>
@@ -63,7 +105,7 @@
 
     @if($complaints->count())
         <div class="table-responsive">
-            <table class="table">
+            <table class="table js-datatable">
                 <thead>
                     <tr>
                         <th>Judul</th>
@@ -72,11 +114,11 @@
                         <th>Petugas</th>
                         <th>Status</th>
                         <th>Tanggal</th>
-                        <th style="text-align: right;">Aksi</th>
+                        <th class="no-sort" style="text-align: right;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($complaints->take(10) as $complaint)
+                    @foreach($complaints as $complaint)
                         <tr>
                             <td>
                                 <a href="{{ route('complaints.show', $complaint) }}" style="color: #0f172a; text-decoration: none; font-weight: 600;">
@@ -145,3 +187,122 @@
     </div>
 @endif
 @endsection
+
+@if(auth()->user()->role === 'admin')
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        if (typeof Chart === 'undefined') return;
+
+        var chartData = @json($chartStats);
+
+        var statusCanvas = document.getElementById('complaintStatusChart');
+        if (statusCanvas && chartData.total > 0) {
+            new Chart(statusCanvas, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Selesai', 'Diproses', 'Menunggu'],
+                    datasets: [{
+                        data: [chartData.selesai, chartData.diproses, chartData.menunggu],
+                        backgroundColor: ['#15803d', '#1d4ed8', '#b45309'],
+                        borderColor: '#FFFBF5',
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#2D1E17',
+                                usePointStyle: true,
+                                padding: 16
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    var value = context.parsed || 0;
+                                    var pct = chartData.total > 0
+                                        ? ((value / chartData.total) * 100).toFixed(1)
+                                        : '0.0';
+                                    return context.label + ': ' + value + ' laporan (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        var monthlyCanvas = document.getElementById('complaintMonthlyChart');
+        if (monthlyCanvas) {
+            new Chart(monthlyCanvas, {
+                type: 'bar',
+                data: {
+                    labels: chartData.monthlyLabels,
+                    datasets: [
+                        {
+                            label: 'Total Laporan',
+                            data: chartData.monthlyTotal,
+                            backgroundColor: 'rgba(194, 89, 63, 0.75)',
+                            borderColor: '#C2593F',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Selesai Dikerjakan',
+                            data: chartData.monthlySelesai,
+                            backgroundColor: 'rgba(21, 128, 61, 0.8)',
+                            borderColor: '#15803d',
+                            borderWidth: 1,
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1,
+                                precision: 0,
+                                color: '#5E483B'
+                            },
+                            grid: {
+                                color: 'rgba(138, 111, 94, 0.15)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#5E483B'
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#2D1E17',
+                                usePointStyle: true,
+                                padding: 16
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    })();
+</script>
+@endpush
+@endif

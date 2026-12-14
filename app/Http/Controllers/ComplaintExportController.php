@@ -6,7 +6,7 @@ use App\Models\Complaint;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -18,65 +18,35 @@ class ComplaintExportController extends Controller
 {
     private function getFilteredComplaints(Request $request): Collection
     {
-        $user = auth()->user();
-        $whereClauses = [];
-        $bindings = [];
+        $query = Complaint::with(['user', 'assignedUser'])
+            ->visibleTo(Auth::user());
 
-        // Scope by role
-        if ($user->role === 'siswa') {
-            $whereClauses[] = 'c.user_id = ?';
-            $bindings[] = $user->id;
-        } elseif (in_array($user->role, ['guru', 'teknisi'], true)) {
-            $whereClauses[] = '(c.assigned_to = ? OR (c.assigned_to IS NULL AND c.recipient_role = ?))';
-            $bindings[] = $user->id;
-            $bindings[] = $user->role;
-        }
-
-        // Filter status
         if ($request->filled('status')) {
-            $whereClauses[] = 'c.status = ?';
-            $bindings[] = $request->status;
+            $query->where('status', $request->status);
         }
 
-        // Filter search keyword
         if ($request->filled('search')) {
             $like = '%' . $request->search . '%';
-            $whereClauses[] = '(c.title LIKE ? OR c.facility LIKE ? OR c.location LIKE ? OR u.name LIKE ?)';
-            array_push($bindings, $like, $like, $like, $like);
+            $query->where(function ($q) use ($like) {
+                $q->where('title', 'like', $like)
+                    ->orWhere('facility', 'like', $like)
+                    ->orWhere('location', 'like', $like)
+                    ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', $like));
+            });
         }
 
-        // Filter date range
         if ($request->filled('start_date')) {
-            $whereClauses[] = 'DATE(c.created_at) >= ?';
-            $bindings[] = $request->start_date;
+            $query->whereDate('created_at', '>=', $request->start_date);
         }
+
         if ($request->filled('end_date')) {
-            $whereClauses[] = 'DATE(c.created_at) <= ?';
-            $bindings[] = $request->end_date;
+            $query->whereDate('created_at', '<=', $request->end_date);
         }
 
-        $whereSql = $whereClauses ? ('WHERE ' . implode(' AND ', $whereClauses)) : '';
-
-        $rows = DB::select(
-            "SELECT
-                c.*,
-                u.id AS reporter_id,
-                u.name AS reporter_name,
-                u.email AS reporter_email,
-                u.role AS reporter_role,
-                au.id AS assigned_user_id,
-                au.name AS assigned_user_name,
-                au.email AS assigned_user_email,
-                au.role AS assigned_user_role
-            FROM complaints c
-            INNER JOIN users u ON u.id = c.user_id
-            LEFT JOIN users au ON au.id = c.assigned_to
-            {$whereSql}
-            ORDER BY c.created_at DESC, c.id DESC",
-            $bindings
-        );
-
-        return Complaint::mapRawRows($rows);
+        return $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
     }
 
     public function pdf(Request $request)
@@ -125,7 +95,7 @@ class ComplaintExportController extends Controller
         $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         // Subtitle row
-        $printedAt = 'Tanggal Unduh: ' . now()->translatedFormat('d F Y, H:i') . ' WIB | Oleh: ' . auth()->user()->name . ' (' . ucfirst(auth()->user()->role) . ')';
+        $printedAt = 'Tanggal Unduh: ' . now()->translatedFormat('d F Y, H:i') . ' WIB | Oleh: ' . Auth::user()->name . ' (' . ucfirst(Auth::user()->role) . ')';
         $sheet->setCellValue('A2', $printedAt);
         $sheet->mergeCells('A2:J2');
         $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(10);

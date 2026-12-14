@@ -4,63 +4,27 @@ namespace App\Http\Controllers;
 
 use App\Models\Complaint;
 use App\Models\UserNotification;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        $user = auth()->user();
+        $user = Auth::user();
 
-        $sql = "
-            SELECT
-                c.*,
-                u.id AS reporter_id,
-                u.name AS reporter_name,
-                u.email AS reporter_email,
-                u.role AS reporter_role,
-                au.id AS assigned_user_id,
-                au.name AS assigned_user_name,
-                au.email AS assigned_user_email,
-                au.role AS assigned_user_role
-            FROM complaints c
-            INNER JOIN users u ON u.id = c.user_id
-            LEFT JOIN users au ON au.id = c.assigned_to
-        ";
+        $complaints = Complaint::with(['user', 'assignedUser'])
+            ->visibleTo($user)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
 
-        $whereSql = '';
-        $bindings = [];
-
-        if (in_array($user->role, ['guru', 'teknisi'], true)) {
-            $whereSql = " WHERE (c.assigned_to = ? OR (c.assigned_to IS NULL AND c.recipient_role = ?))";
-            $bindings[] = $user->id;
-            $bindings[] = $user->role;
-        } elseif ($user->role !== 'admin') {
-            $whereSql = " WHERE c.user_id = ?";
-            $bindings[] = $user->id;
-        }
-
-        $sql .= $whereSql . " ORDER BY c.created_at DESC, c.id DESC";
-
-        $rows = DB::select($sql, $bindings);
-        $complaints = Complaint::mapRawRows($rows);
-
-        $statusSummaryQuery = Complaint::query()
-            ->select('status', DB::raw('COUNT(*) AS total'));
-
-        if (in_array($user->role, ['guru', 'teknisi'], true)) {
-            $statusSummaryQuery->where(function ($q) use ($user) {
-                $q->where('assigned_to', $user->id)
-                    ->orWhere(function ($q2) use ($user) {
-                        $q2->whereNull('assigned_to')
-                            ->where('recipient_role', $user->role);
-                    });
-            });
-        } elseif ($user->role !== 'admin') {
-            $statusSummaryQuery->where('user_id', $user->id);
-        }
-
-        $statusSummary = $statusSummaryQuery->groupBy('status')->get();
+        $statusSummary = $complaints
+            ->groupBy('status')
+            ->map(fn ($items, $status) => (object) [
+                'status' => $status,
+                'total' => $items->count(),
+            ])
+            ->values();
 
         $notifications = UserNotification::where('user_id', $user->id)
             ->orderByDesc('created_at')
@@ -68,6 +32,38 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        return view('dashboard', compact('complaints', 'statusSummary', 'notifications'));
+        $total = $complaints->count();
+        $menunggu = $complaints->where('status', 'menunggu')->count();
+        $diproses = $complaints->where('status', 'diproses')->count();
+        $selesai = $complaints->where('status', 'selesai')->count();
+
+        $monthlyLabels = [];
+        $monthlyTotal = [];
+        $monthlySelesai = [];
+
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $monthKey = $month->format('Y-m');
+            $monthComplaints = $complaints->filter(
+                fn ($item) => $item->created_at && $item->created_at->format('Y-m') === $monthKey
+            );
+
+            $monthlyLabels[] = $month->translatedFormat('M Y');
+            $monthlyTotal[] = $monthComplaints->count();
+            $monthlySelesai[] = $monthComplaints->where('status', 'selesai')->count();
+        }
+
+        $chartStats = [
+            'total' => $total,
+            'menunggu' => $menunggu,
+            'diproses' => $diproses,
+            'selesai' => $selesai,
+            'completionRate' => $total > 0 ? round(($selesai / $total) * 100, 1) : 0,
+            'monthlyLabels' => $monthlyLabels,
+            'monthlyTotal' => $monthlyTotal,
+            'monthlySelesai' => $monthlySelesai,
+        ];
+
+        return view('dashboard', compact('complaints', 'statusSummary', 'notifications', 'chartStats'));
     }
 }
